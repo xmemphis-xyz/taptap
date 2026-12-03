@@ -45,7 +45,7 @@ TOPIC_NAME = $(opt taptap_topic_name)
 TIMEOUT = $(opt taptap_timeout)
 UPDATE = $(opt taptap_update)
 STATE_FILE = /data/taptap.json
-WATCHDOG = $(opt taptap_watchdog)
+WATCHDOG = $(opt taptap_watchdog | grep . || echo 900)
 
 [HA]
 DISCOVERY_PREFIX = $(opt ha_discovery_prefix)

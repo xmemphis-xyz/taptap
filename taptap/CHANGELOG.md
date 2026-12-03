@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.6
+
+- `taptap_watchdog` is optional (defaults to 900 s), so a configuration copied from the upstream add-on saves without changes
+
 ## 0.3.5
 
 - Fork of litinoveweedle TapTap add-on 0.3.4 (taptap-mqtt 0.2.6, taptap 0.2.6)
