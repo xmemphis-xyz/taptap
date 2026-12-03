@@ -1,0 +1,8 @@
+#!/usr/bin/env bashio
+# shellcheck shell=bash
+# Stop the add-on container when taptap-mqtt dies, so the Supervisor
+# watchdog (enable "Watchdog" on the add-on page) can restart it.
+if [[ "${1}" -ne 0 ]] && [[ "${1}" -ne 256 ]]; then
+    bashio::log.warning "taptap-mqtt exited with code ${1}, stopping add-on"
+    /run/s6/basedir/bin/halt
+fi

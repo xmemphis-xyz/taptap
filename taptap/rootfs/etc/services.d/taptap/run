@@ -1,0 +1,72 @@
+#!/usr/bin/with-contenv bashio
+# shellcheck shell=bash
+# Generates /etc/taptap/config.ini from the add-on options and starts taptap-mqtt
+set -e
+
+OPTIONS=/data/options.json
+CONFIG_DIR=/etc/taptap
+CONFIG=${CONFIG_DIR}/config.ini
+mkdir -p "${CONFIG_DIR}" /run/taptap
+
+# Read an option; arrays are joined with ",", '%' is escaped for configparser
+opt() {
+    jq -r --arg k "$1" 'if has($k) and .[$k] != null then (.[$k] | if type == "array" then join(",") else tostring end) else empty end' "${OPTIONS}" \
+        | sed 's/%/%%/g'
+}
+
+# Map add-on log levels to taptap-mqtt (python) and taptap (rust) levels
+case "$(opt log_level)" in
+    trace)          PY_LEVEL=debug;   RUST_LEVEL=debug ;;
+    debug)          PY_LEVEL=debug;   RUST_LEVEL=info ;;
+    notice|info|"") PY_LEVEL=info;    RUST_LEVEL=info ;;
+    warning)        PY_LEVEL=warning; RUST_LEVEL=warn ;;
+    error|fatal)    PY_LEVEL=error;   RUST_LEVEL=error ;;
+    *)              PY_LEVEL=info;    RUST_LEVEL=info ;;
+esac
+
+cat > "${CONFIG}" <<CONF
+[MQTT]
+SERVER = $(opt mqtt_server)
+PORT = $(opt mqtt_port)
+QOS = $(opt mqtt_qos)
+TIMEOUT = $(opt mqtt_timeout)
+USER = $(opt mqtt_user)
+PASS = $(opt mqtt_pass)
+
+[TAPTAP]
+LOG_LEVEL = ${PY_LEVEL}
+BINARY = /usr/bin/taptap/taptap
+SERIAL = $(opt taptap_serial)
+ADDRESS = $(opt taptap_address)
+PORT = $(opt taptap_port)
+MODULES = $(opt taptap_modules)
+TOPIC_PREFIX = $(opt taptap_topic_prefix)
+TOPIC_NAME = $(opt taptap_topic_name)
+TIMEOUT = $(opt taptap_timeout)
+UPDATE = $(opt taptap_update)
+STATE_FILE = /data/taptap.json
+WATCHDOG = $(opt taptap_watchdog)
+
+[HA]
+DISCOVERY_PREFIX = $(opt ha_discovery_prefix)
+DISCOVERY_LEGACY = false
+BIRTH_TOPIC = $(opt ha_birth_topic)
+NODES_AVAILABILITY_ONLINE = $(opt ha_nodes_availability_online)
+NODES_AVAILABILITY_IDENTIFIED = $(opt ha_nodes_availability_identified)
+STRINGS_AVAILABILITY_ONLINE = $(opt ha_strings_availability_online)
+STRINGS_AVAILABILITY_IDENTIFIED = $(opt ha_strings_availability_identified)
+STATS_AVAILABILITY_ONLINE = $(opt ha_stats_availability_online)
+STATS_AVAILABILITY_IDENTIFIED = $(opt ha_stats_availability_identified)
+NODES_SENSORS_RECORDER = $(opt ha_nodes_sensors_recorder)
+STRINGS_SENSORS_RECORDER = $(opt ha_strings_sensors_recorder)
+STATS_SENSORS_RECORDER = $(opt ha_stats_sensors_recorder)
+
+[RUNTIME]
+MAX_ERROR = 0
+RUN_FILE = /run/taptap/taptap.run
+CONF
+
+export RUST_LOG="${RUST_LEVEL}"
+bashio::log.info "Starting taptap-mqtt (log level ${PY_LEVEL}, taptap binary ${RUST_LEVEL})"
+cd /usr/bin/taptap
+exec python3 -u /usr/bin/taptap/taptap-mqtt.py "${CONFIG}"
